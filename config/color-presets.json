@@ -1,0 +1,8 @@
+{
+  "saved_sky_blue": {
+    "match_color": "#87cefa",
+    "outline_color": "#606060",
+    "outline_width_logical_px": 1,
+    "note": "Color fijo anterior, conservado para poder recuperarlo."
+  }
+}

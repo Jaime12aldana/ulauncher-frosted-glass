@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+
+from ulauncher import paths
+from ulauncher.data import JsonConf
+from ulauncher.ui.helpers.system_accent import read_primary_accent, read_secondary_accent
+
+logger = logging.getLogger(__name__)
+DEFAULT_THEME = "light"
+CSS_RESET = """
+* {
+  background: initial;
+  border: initial;
+  border-radius: initial;
+  box-shadow: initial;
+  color: inherit;
+  font: inherit;
+  margin: initial;
+  padding: initial;
+  text-shadow: inherit;
+  transition: initial;
+  -icon-shadow: inherit;
+  outline: initial;
+}
+"""
+
+
+def get_themes() -> dict[str, Theme]:
+    """
+    Gets a dict with the theme name as the key and theme as the value
+    """
+    themes: dict[str, Theme] = {}
+
+    css_theme_paths = [
+        *Path(paths.SYSTEM_THEMES).glob("*.css"),
+        *Path(paths.USER_THEMES).glob("*.css"),
+    ]
+
+    all_themes = [Theme(name=p.stem, base_path=str(p.parent)) for p in css_theme_paths]
+
+    # legacy Ulauncher manifest themes
+    for manifest_path in Path(paths.USER_THEMES).glob("**/manifest.json"):
+        data = json.loads(manifest_path.read_text())
+        if data.get("extend_theme", "") is None:
+            del data["extend_theme"]
+        all_themes.append(LegacyTheme(data, base_path=str(manifest_path.parent)))
+
+    for theme in all_themes:
+        try:
+            theme.validate()
+            if themes.get(theme.name):
+                logger.warning("Duplicate theme name '%s'", theme.name)
+            else:
+                themes[theme.name] = theme
+        except (ValueError, OSError) as e:
+            logger.warning(
+                "Ignoring invalid or broken theme '%s' in '%s' (%s): %s",
+                theme.name,
+                theme.base_path,
+                type(e).__name__,
+                e,
+            )
+
+    return themes
+
+
+class Theme(JsonConf):
+    name = ""
+    base_path = ""  # Runtime value, should not be stored
+
+    def get_css_path(self) -> Path:
+        return Path(self.base_path, f"{self.name}.css")
+
+    @staticmethod
+    def get_shadow_margin(theme_name: str, shadow_size: int) -> int:
+        if theme_name != "frosted-glass" or shadow_size <= 0:
+            return max(0, shadow_size)
+        blur = max(0, shadow_size - 4)
+        offset = min(3, shadow_size // 4)
+        # GTK's blur kernel extends beyond the CSS radius. Reserve a conservative
+        # three radii, the vertical offset and two logical pixels of clear padding.
+        return max(shadow_size, 3 * blur + offset + 2)
+
+    def get_shadow_css(self, shadow_size: int) -> str:
+        if self.name == "frosted-glass":
+            # Margin is reserved separately by get_shadow_margin; size controls appearance.
+            blur = max(0, shadow_size - 4)
+            offset = min(3, shadow_size // 4)
+            return f"\n.app {{ box-shadow: 0 {offset}px {blur}px rgba(0, 0, 0, 0.28); }}"
+        return "\n.app { box-shadow: 0 0 " + str(max(0, shadow_size)) + "px rgba(0, 0, 0, 0.5); }"
+
+    def get_css(self, shadow_size: int) -> str:
+        css = self.get_css_path().read_text()
+        if self.name == "frosted-glass":
+            css += (
+                f"\n@define-color item_highlight_fill {read_secondary_accent()};\n"
+                f"@define-color item_accent_primary {read_primary_accent()};\n"
+            )
+        # Convert relative links to absolute
+        return (
+            CSS_RESET
+            + re.sub(r"(?<=url\([\"\'])(\./)?(?!\/)", f"{self.base_path}/", css)
+            + self.get_shadow_css(shadow_size)
+        )
+
+    def validate(self) -> None:
+        if not self.get_css_path().is_file():
+            msg = f"{self.get_css_path()} is not a file"
+            raise ThemeError(msg)
+
+    @classmethod
+    def load(cls, theme_name: str) -> Theme:  # type: ignore[override]
+        # Note: This return type should not be made a generic because it will return either Theme or LegacyTheme
+        # depending on what the theme is. LegacyTheme is a Theme subclass though.
+        themes = get_themes()
+        if theme_name in themes:
+            return themes[theme_name]
+
+        logger.warning("Couldn't load theme: '%s'", theme_name)
+
+        if theme_name != DEFAULT_THEME and DEFAULT_THEME in themes:
+            return themes[DEFAULT_THEME]
+
+        # Return the first on the list if everything else fails
+        return next(iter(themes.values()))
+
+
+class LegacyTheme(Theme):
+    css_file = ""
+    extend_theme = ""
+    matched_text_hl_colors: dict[str, str] = {}
+
+    def get_css_path(self) -> Path:
+        # `css_file_gtk_3.20+` is the only supported one if both are specified, otherwise css_file is
+        return Path(self.base_path, self.get("css_file_gtk_3.20+", self.css_file))
+
+    def get_css(self, shadow_size: int) -> str:
+        css = self.get_css_path().read_text()
+        # Convert relative links to absolute
+        css = CSS_RESET + re.sub(r"(?<=url\([\"\'])(\./)?(?!\/)", f"{self.base_path}/", css)
+        if self.extend_theme:
+            parent_theme = LegacyTheme.load(self.extend_theme)
+            if parent_theme.get_css_path().is_file():
+                css = f"{parent_theme.get_css(shadow_size)}\n\n{css}"
+            else:
+                logger.error('Cannot extend theme "%s". It does not exist', self.extend_theme)
+        if highlight_color := self.matched_text_hl_colors.get("when_not_selected"):
+            css += f".item-highlight {{ color: {highlight_color} }}"
+        if selected_highlight_color := self.matched_text_hl_colors.get("when_selected"):
+            css += f".selected.item-box .item-highlight {{ color: {selected_highlight_color} }}"
+        return css + self.get_shadow_css(shadow_size)
+
+    def validate(self) -> None:
+        for prop in ["name", "css_file"]:
+            if not self.get(prop):
+                msg = f'"{prop}" is empty'
+                raise ThemeError(msg)
+        if not self.get_css_path().is_file():
+            msg = f"{self.get_css_path()} is not a file"
+            raise ThemeError(msg)
+
+
+class ThemeError(ValueError):
+    pass

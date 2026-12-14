@@ -1,0 +1,16 @@
+Ulauncher Frosted Glass — public theme and source patches
+
+The Python UI sources and gear.svg derive from Ulauncher, copyright Aleksandr
+Gornostal and contributors, GNU GPL version 3 or later. See LICENSES/ for the
+upstream notice, full license text and authors.
+Upstream: https://github.com/Ulauncher/Ulauncher .
+These sources were modified for compact/expanded layout, rounded blur regions,
+shadow margins, text styling and Plasma accent synchronization.
+This is not an official Ulauncher release.
+
+The locally supplied native_blur.c implementation is deliberately EXCLUDED:
+its origin and separate license have not been confirmed. No native binary or
+private full-install archive is redistributed here.
+
+No blanket relicensing of independently authored files is declared by this
+publication. Original upstream copyright/license notices remain in force.

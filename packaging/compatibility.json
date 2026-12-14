@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "ulauncher_build": "6.0.0.beta34.r2.g7801710",
+  "note": "Exact source snapshots checked locally; other Ulauncher releases require a reviewed port. Native code must be rebuilt for target Python and architecture.",
+  "files": {
+    "ulauncher/ui/ulauncher_window.py": {
+      "required": true,
+      "allowed_sha256": [
+        "a249beb12788463f771171249b96bb7d27fed106d7328e81531970eeea741f1c",
+        "3ec2d943aebc058bb0dd079d0cb2cd77f9755797948b7b7fe85dac617fae505a",
+        "053d500ed03122ecc7b30fc77a94e7992b4d5ee6ca262f50698a8cbffdb23836"
+      ]
+    },
+    "ulauncher/ui/helpers/theme.py": {
+      "required": true,
+      "allowed_sha256": [
+        "cfaf8a15691df1edaa1431e728c2ad71d445334192a5e6953b73416bcacbbaa1",
+        "6a66df63ba9e81a12a3b13d57e20c4296681efd37da69c8ec0c6512d20107eac"
+      ]
+    },
+    "ulauncher/ui/results_view.py": {
+      "required": true,
+      "allowed_sha256": [
+        "5db54182e3540b6bfab86232ecff1712759776e30dc4cfd3e7fd1fa6cc44c489"
+      ]
+    },
+    "ulauncher/ui/helpers/system_accent.py": {
+      "required": false,
+      "allowed_sha256": [
+        "4aaa8357ae30ffb2cc20a7e532ccb164b34d1742b7f1138051bba47e5a6ef5b2"
+      ]
+    },
+    "native_blur{EXT_SUFFIX}": {
+      "required": false,
+      "allowed_sha256": [
+        "6fedcec8ec898251d5b23f642a054c6d8507f8459f1f07b6004d21db77c81089",
+        "68126914c541ab6f6d7f2338aee7530c9fe91a58f1155869df8c5d6817e64c47"
+      ]
+    }
+  }
+}

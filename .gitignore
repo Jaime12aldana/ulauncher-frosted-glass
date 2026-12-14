@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+native/build/
+native/native_blur.c
+backups/
+dist/
+CapturasTemp/
+CapturasTmep/
+config/settings.json
